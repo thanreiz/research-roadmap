@@ -67,7 +67,6 @@ Edit `roadmap.json` on GitHub and commit the change. The parts you will change m
 | What | Field |
 |---|---|
 | Hours studied this week | `weekly_commitment.hours_logged_this_week` |
-| Weekly streak | `weekly_commitment.streak_weeks` |
 | Where you are | the `status` of each module (see below) |
 | What to do next | `next_step` |
 | This week's minimum win | `weekly_commitment.this_week_done` (`true` or `false`) |
