@@ -10,17 +10,15 @@ Everything comes from one file, `roadmap.json`. Edit that file on GitHub and eve
 | iPad (iPadOS 17 or later) | Small, Medium, Large, Extra Large, and two Lock Screen sizes |
 | Mac (macOS 14 or later) | Small, Medium, Large |
 
-## 1. Put the data online
+## 1. Where the data lives
 
-1. Create a **public** GitHub repository named `research-roadmap`.
-2. Upload `roadmap.json` to the top level of its `main` branch.
-3. Open `https://raw.githubusercontent.com/thanreiz/research-roadmap/main/roadmap.json` in a browser. You should see the file.
+The app reads `https://raw.githubusercontent.com/thanreiz/research-roadmap/main/roadmap.json`. This is already set up. Open the address in a browser to check what your devices will show.
 
 Anyone can read a public repository, so keep private details out of this file.
 
-If you use another account, repository or branch, change `ROADMAP_PATH` in `Config/Settings.xcconfig`.
+To use your own copy, put `roadmap.json` at the top level of a public repository and change `ROADMAP_PATH` in `Config/Settings.xcconfig`.
 
-Until the file is online, the app and widgets show the copy of `roadmap.json` that was built into the app.
+Before the first download, the app and widgets show the copy of `roadmap.json` that was built into the app.
 
 ## 2. Sign with your Apple ID
 
