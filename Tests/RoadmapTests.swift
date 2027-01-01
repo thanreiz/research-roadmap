@@ -35,7 +35,6 @@ final class RoadmapTests: XCTestCase {
         XCTAssertNotNil(roadmap.link)
         XCTAssertNotNil(roadmap.weeklyCommitment?.targetHoursPerWeek)
         XCTAssertFalse(roadmap.minimumWins.isEmpty)
-        XCTAssertFalse(roadmap.timeline.isEmpty)
         XCTAssertFalse(roadmap.fdeLane.isEmpty)
         XCTAssertFalse(roadmap.dualCredibility.isEmpty)
         XCTAssertFalse(roadmap.reproductionPrereqs.isEmpty)
@@ -62,11 +61,10 @@ final class RoadmapTests: XCTestCase {
     }
 
     func testOneBadWeeklyFieldDoesNotHideTheOthers() throws {
-        let json = #"{"weekly_commitment": {"era": "Era", "target_hours_per_week": "eight", "streak_weeks": 3}}"#
+        let json = #"{"weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": "three"}}"#
         let weekly = try Roadmap.decode(Data(json.utf8)).weeklyCommitment
-        XCTAssertEqual(weekly?.era, "Era")
-        XCTAssertEqual(weekly?.streakWeeks, 3)
-        XCTAssertNil(weekly?.targetHoursPerWeek)
+        XCTAssertEqual(weekly?.targetHoursPerWeek, 8)
+        XCTAssertNil(weekly?.hoursLoggedThisWeek)
     }
 
     func testJSONWithNoRoadmapInItIsRejected() {
@@ -78,10 +76,33 @@ final class RoadmapTests: XCTestCase {
     }
 
     func testFileWithOnlyOneSectionIsAccepted() {
-        for json in [#"{"timeline": [{"period": "H1"}]}"#, #"{"fde_lane": [{"milestone": "M"}]}"#,
-                     #"{"papers": {"lessons_sent": 3}}"#, #"{"next_step": {"label": "Read"}}"#] {
+        for json in [#"{"reproduction_prereqs": [{"item": "P"}]}"#, #"{"fde_lane": [{"milestone": "M"}]}"#,
+                     #"{"papers": {"verified_read": 3}}"#, #"{"next_step": {"label": "Read"}}"#] {
             XCTAssertNoThrow(try Roadmap.decode(Data(json.utf8)), json)
         }
+    }
+
+    func testSummaryTextAndProgress() throws {
+        let roadmap = try Roadmap.decode(Self.inProgress)
+        XCTAssertEqual(roadmap.hoursText, "\(5.5.formatted()) of 8 h")
+        XCTAssertEqual(roadmap.weekProgress, 5.5 / 8)
+        XCTAssertEqual(roadmap.minimumWinText, "1 of 2")
+        XCTAssertEqual(roadmap.prereqsText, "1 left")
+        XCTAssertEqual(roadmap.fdeText, "1 of 2")
+
+        XCTAssertEqual(roadmap.accent, Theme.quantum)
+        var second = roadmap
+        second.stations[1].status = "done"
+        second.stations[2].status = "current"
+        XCTAssertEqual(second.accent, Theme.ml)
+
+        let extra = #"{"weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": 20}}"#
+        XCTAssertEqual(try Roadmap.decode(Data(extra.utf8)).weekProgress, 1)
+        let noGoal = try Roadmap.decode(Data(#"{"current_module": "A", "weekly_commitment": {"target_hours_per_week": 0}}"#.utf8))
+        XCTAssertNil(noGoal.hoursText)
+        XCTAssertNil(noGoal.minimumWinText)
+        XCTAssertNil(noGoal.prereqsText)
+        XCTAssertNil(noGoal.fdeText)
     }
 
     // MARK: Download and cache
@@ -116,7 +137,13 @@ final class RoadmapTests: XCTestCase {
     @MainActor
     func testEveryLayoutDrawsWithFullEmptyAndLongData() throws {
         let long = String(repeating: "A very long name that keeps going ", count: 6)
+        var later = try Roadmap.decode(seed)
+        for index in 0..<3 { later.stations[index].status = "done" }
+        later.stations[3].status = "current"
+        later.currentModule = later.stations[3].name
+        later.weeklyCommitment?.hoursLoggedThisWeek = 12.5
         let samples: [(String, Roadmap)] = [
+            ("later", later),
             ("seed", try Roadmap.decode(seed)),
             ("progress", try Roadmap.decode(Self.inProgress)),
             ("sparse", try Roadmap.decode(Data(#"{"current_module": "Only this"}"#.utf8))),
@@ -139,7 +166,7 @@ final class RoadmapTests: XCTestCase {
 
     private static let inProgress = Data(#"""
     {"stations": [{"name": "One", "phase": "Quantum", "status": "done"}, {"name": "Two", "phase": "Quantum", "status": "current"}, {"name": "Three", "phase": "Classical ML", "status": "upcoming"}],
-     "weekly_commitment": {"era": "Era", "target_hours_per_week": 8, "hours_logged_this_week": 5.5, "streak_weeks": 12, "this_week_done": {"video": true, "paper": false}},
+     "weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": 5.5, "this_week_done": {"video": true, "paper": false}},
      "next_step": {"label": "Short step"},
      "fde_lane": [{"milestone": "M1", "status": "Done"}, {"milestone": "M2", "status": "In progress"}],
      "reproduction_prereqs": [{"item": "First", "done": true}, {"item": "Second", "done": false}]}

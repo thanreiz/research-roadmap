@@ -4,7 +4,6 @@ import Foundation
 struct Roadmap: Decodable {
     var updated: String?
     var roadmapUrl: String?
-    var goal: String?
     var stations: [Station] = []
     var currentModule: String?
     var nextStep: NextStep?
@@ -12,7 +11,6 @@ struct Roadmap: Decodable {
     var reproductionPrereqs: [Prereq] = []
     var papers: Papers?
     var dualCredibility: [Milestone] = []
-    var timeline: [Period] = []
     var weeklyCommitment: WeeklyCommitment?
 
     struct Station: Decodable {
@@ -31,8 +29,6 @@ struct Roadmap: Decodable {
     struct Milestone: Decodable {
         var milestone: String
         var status: String?
-        var academe: String?
-        var industry: String?
     }
 
     struct Prereq: Decodable {
@@ -43,21 +39,12 @@ struct Roadmap: Decodable {
     struct Papers: Decodable {
         var lessonsSent: Int?
         var verifiedRead: Int?
-        var unverified: Int?
-    }
-
-    struct Period: Decodable {
-        var period: String
-        var focus: String?
-        var status: String?
     }
 
     struct WeeklyCommitment: Decodable {
-        var era: String?
         var targetHoursPerWeek: Double?
         var hoursLoggedThisWeek: Double?
         var thisWeekDone: ThisWeekDone?
-        var streakWeeks: Int?
     }
 
     struct ThisWeekDone: Decodable {
@@ -69,20 +56,31 @@ struct Roadmap: Decodable {
 // MARK: - Values the views need
 
 extension Roadmap {
-    var title: String { weeklyCommitment?.era ?? "Research Roadmap" }
     var currentIndex: Int? { stations.firstIndex { $0.status.matches("current") } }
     var moduleName: String? { currentModule ?? currentIndex.map { stations[$0].name } }
     var link: URL? { roadmapUrl.flatMap(URL.init(string:)) }
     /// The weekly goal, or nil if it is missing or zero.
     var targetHours: Double? { weeklyCommitment?.targetHoursPerWeek.flatMap { $0 > 0 ? $0 : nil } }
-    var hasPapers: Bool { papers?.verifiedRead != nil || papers?.unverified != nil || papers?.lessonsSent != nil }
+    var hoursLogged: Double { weeklyCommitment?.hoursLoggedThisWeek ?? 0 }
+    /// From 0 to 1.
+    var weekProgress: Double { targetHours.map { min(max(hoursLogged / $0, 0), 1) } ?? 0 }
+    var hoursText: String? { targetHours.map { "\(hoursLogged.formatted()) of \($0.formatted()) h" } }
+
+    var minimumWinText: String? {
+        minimumWins.isEmpty ? nil : "\(minimumWins.filter(\.done).count) of \(minimumWins.count)"
+    }
+    var prereqsText: String? {
+        reproductionPrereqs.isEmpty ? nil : "\(reproductionPrereqs.filter { $0.done != true }.count) left"
+    }
+    var fdeText: String? {
+        fdeLane.isEmpty ? nil : "\(fdeLane.filter { $0.status.matches("done") }.count) of \(fdeLane.count)"
+    }
+
     var hasContent: Bool {
-        weeklyCommitment?.era != nil || weeklyCommitment?.streakWeeks != nil
-            || moduleName != nil || nextStep?.label != nil || targetHours != nil || hasPapers || !minimumWins.isEmpty
-            || !stations.isEmpty || !timeline.isEmpty || !fdeLane.isEmpty
+        moduleName != nil || nextStep?.label != nil || targetHours != nil || papers?.verifiedRead != nil
+            || !minimumWins.isEmpty || !stations.isEmpty || !fdeLane.isEmpty
             || !dualCredibility.isEmpty || !reproductionPrereqs.isEmpty
     }
-    var prereqsLeft: Int { reproductionPrereqs.filter { $0.done != true }.count }
 
     var minimumWins: [(name: String, done: Bool)] {
         let done = weeklyCommitment?.thisWeekDone
@@ -126,15 +124,14 @@ extension Roadmap {
     }
 
     enum CodingKeys: CodingKey {
-        case updated, roadmapUrl, goal, stations, currentModule, nextStep, fdeLane
-        case reproductionPrereqs, papers, dualCredibility, timeline, weeklyCommitment
+        case updated, roadmapUrl, stations, currentModule, nextStep, fdeLane
+        case reproductionPrereqs, papers, dualCredibility, weeklyCommitment
     }
 
     init(from decoder: Decoder) throws {
         let json = try decoder.container(keyedBy: CodingKeys.self)
         updated = json.value(.updated)
         roadmapUrl = json.value(.roadmapUrl)
-        goal = json.value(.goal)
         stations = json.list(.stations)
         currentModule = json.value(.currentModule)
         nextStep = json.value(.nextStep)
@@ -142,23 +139,20 @@ extension Roadmap {
         reproductionPrereqs = json.list(.reproductionPrereqs)
         papers = json.value(.papers)
         dualCredibility = json.list(.dualCredibility)
-        timeline = json.list(.timeline)
         weeklyCommitment = json.value(.weeklyCommitment)
     }
 }
 
 extension Roadmap.WeeklyCommitment {
     enum CodingKeys: CodingKey {
-        case era, targetHoursPerWeek, hoursLoggedThisWeek, thisWeekDone, streakWeeks
+        case targetHoursPerWeek, hoursLoggedThisWeek, thisWeekDone
     }
 
     init(from decoder: Decoder) throws {
         let json = try decoder.container(keyedBy: CodingKeys.self)
-        era = json.value(.era)
         targetHoursPerWeek = json.value(.targetHoursPerWeek)
         hoursLoggedThisWeek = json.value(.hoursLoggedThisWeek)
         thisWeekDone = json.value(.thisWeekDone)
-        streakWeeks = json.value(.streakWeeks)
     }
 }
 
