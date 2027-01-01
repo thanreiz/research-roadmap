@@ -6,28 +6,21 @@ struct SmallLayout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Header(roadmap: roadmap)
-            Spacer(minLength: 2)
-            HStack(spacing: 9) {
-                HoursRing(roadmap: roadmap, size: 44)
-                if let module = roadmap.moduleName {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SectionLabel("Now")
-                        Text(module)
-                            .font(.round(13, .semibold))
-                            .foregroundStyle(Theme.quantum)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .widgetAccentable()
-                    }
-                }
+            ViewThatFits(in: .horizontal) {
+                ModuleTitle(roadmap: roadmap, size: 18, lines: 1).fixedSize()
+                ModuleTitle(roadmap: roadmap, size: 15.5, lines: 1).fixedSize()
+                ModuleTitle(roadmap: roadmap, size: 18)
             }
-            Spacer(minLength: 2)
-            NextStepText(roadmap: roadmap, size: 11)
+            .layoutPriority(1)
+            NextStepText(roadmap: roadmap, size: 12, lines: 3).foregroundStyle(Theme.dim).padding(.top, 4)
+            Spacer(minLength: 4)
+            VStack(alignment: .leading, spacing: 6) {
+                if let hours = roadmap.hoursText { Text(hours).font(.system(size: 12)).monospacedDigit() }
+                HoursBar(roadmap: roadmap)
+            }
+            .layoutPriority(1)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(.white)
+        .fillsWidget()
     }
 }
 
@@ -36,17 +29,14 @@ struct MediumLayout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Header(roadmap: roadmap)
-            Spacer(minLength: 2)
-            CompactLine(roadmap: roadmap)
-            Spacer(minLength: 2)
-            HStack(spacing: 12) {
-                NextStepText(roadmap: roadmap)
-                HoursRing(roadmap: roadmap, size: 46)
-            }
+            TitleRow(roadmap: roadmap, size: 24).layoutPriority(1)
+            RoadmapBars(roadmap: roadmap).padding(.top, 8)
+            Spacer(minLength: 4)
+            NextStepText(roadmap: roadmap, size: 14, lines: 2)
+            Spacer(minLength: 4)
+            InfoRow("This week", roadmap.hoursText, size: 12).layoutPriority(1)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(.white)
+        .fillsWidget()
     }
 }
 
@@ -54,102 +44,81 @@ struct LargeLayout: View {
     let roadmap: Roadmap
 
     var body: some View {
-        // Smaller iPhones and iPads have less room, so the least urgent rows go first.
-        ViewThatFits(in: .vertical) {
-            content(showsTimeline: true, showsPapers: true)
-            content(showsTimeline: false, showsPapers: true)
-            content(showsTimeline: false, showsPapers: false)
+        VStack(alignment: .leading, spacing: 0) {
+            TitleRow(roadmap: roadmap, size: 28, lines: 2).layoutPriority(1)
+            RoadmapBars(roadmap: roadmap).padding(.top, 12)
+            NextStepText(roadmap: roadmap, size: 17, lines: 4).padding(.top, 18)
+            Spacer(minLength: 8)
+            VStack(spacing: 4) {
+                InfoRow("This week", roadmap.hoursText)
+                InfoRow("Minimum win", roadmap.minimumWinText)
+                InfoRow("Before reproduction", roadmap.prereqsText)
+                InfoRow("FDE lane", roadmap.fdeText)
+                InfoRow("Papers verified", roadmap.papers?.verifiedRead.map { "\($0)" })
+            }
+            .layoutPriority(1)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(.white)
-    }
-
-    private func content(showsTimeline: Bool, showsPapers: Bool) -> some View {
-        SpreadStack {
-            Header(roadmap: roadmap, showsStreak: true)
-            CompactLine(roadmap: roadmap)
-            NextStepCard(roadmap: roadmap)
-            if showsTimeline { TimelineRows(roadmap: roadmap) }
-            MinimumWins(roadmap: roadmap)
-            if showsPapers { PapersRow(roadmap: roadmap) }
-            CredibilityRows(roadmap: roadmap, compact: true)
-            FDEPills(roadmap: roadmap)
-        }
+        .fillsWidget()
     }
 }
 
 struct ExtraLargeLayout: View {
     let roadmap: Roadmap
 
-    var body: some View {
-        // iPad mini has less room, so it gets shorter text and fewer section titles.
-        ViewThatFits(in: .vertical) {
-            content(roomy: true)
-            content(roomy: false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(.white)
+    /// A long checklist would push the title out, so it shows only what is left, up to six items.
+    private var prereqs: [ItemList.Item] {
+        let items = roadmap.prereqItems
+        return items.count > 6 ? Array(items.filter { !$0.done }.prefix(6)) : items
     }
 
-    private func content(roomy: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Header(roadmap: roadmap, showsStreak: true)
-            NamedLine(roadmap: roadmap)
-            HStack(alignment: .top, spacing: 20) {
-                SpreadStack {
-                    NextStepCard(roadmap: roadmap, showsRing: false)
-                    HStack(spacing: 12) {
-                        HoursRing(roadmap: roadmap, size: 44)
-                        MinimumWins(roadmap: roadmap, labelOnTop: true)
-                    }
-                    TimelineRows(roadmap: roadmap, lines: roomy ? 2 : 1)
+    private var comingUp: [ItemList.Item] {
+        roadmap.comingUp.prefix(3).map { .init(text: $0.text.withoutParentheses, done: $0.done) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TitleRow(roadmap: roadmap, size: 30)
+            RoadmapBars(roadmap: roadmap).padding(.top, 12)
+            HStack(alignment: .top, spacing: 32) {
+                VStack(alignment: .leading, spacing: 0) {
+                    NextStepText(roadmap: roadmap, size: 16, lines: 5)
+                    Spacer(minLength: 8)
+                    WeekSection(roadmap: roadmap).layoutPriority(1)
                 }
-                SpreadStack {
-                    if roadmap.hasPapers {
-                        Titled(roomy ? "Papers" : nil) { PapersRow(roadmap: roadmap) }
-                    }
-                    if !roadmap.fdeLane.isEmpty {
-                        Titled(roomy ? "FDE lane" : nil) { FDEPills(roadmap: roadmap, stacked: true) }
-                    }
-                    if !roadmap.reproductionPrereqs.isEmpty {
-                        Titled("Before first reproduction: \(roadmap.prereqsLeft) left") { Checklist(roadmap: roadmap) }
-                    }
-                }
-                if !roadmap.dualCredibility.isEmpty {
-                    Titled("Dual credibility") { CredibilityRows(roadmap: roadmap, lines: roomy ? 2 : 1) }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
+                .frame(maxWidth: .infinity)
+                ItemList(title: "Before first reproduction", items: prereqs)
+                ItemList(title: "Coming up", items: comingUp)
             }
+            .padding(.top, 24)
         }
+        .fillsWidget()
     }
 }
 
-private struct Titled<Content: View>: View {
-    let title: String?
-    let content: Content
-
-    init(_ title: String?, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let title { SectionLabel(title) }
-            content
-        }
-    }
-}
+// MARK: - Lock Screen
 
 struct CircularLayout: View {
     let roadmap: Roadmap
 
     var body: some View {
-        GeometryReader { space in
-            HoursRing(roadmap: roadmap, size: min(space.size.width, space.size.height))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if let hours = roadmap.hoursText {
+            ZStack {
+                Circle().inset(by: 3).stroke(Theme.track, lineWidth: 5)
+                Circle().inset(by: 3)
+                    .trim(from: 0, to: roadmap.weekProgress)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: roadmap.weekProgress > 0 ? .round : .butt))
+                    .rotationEffect(.degrees(-90))
+                    .widgetAccentable()
+                Text(roadmap.hoursLogged.formatted())
+                    .font(.system(size: 22, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(12)
+            }
+            .foregroundStyle(.white)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(hours) this week")
         }
-        .foregroundStyle(.white)
     }
 }
 
@@ -157,59 +126,17 @@ struct RectangularLayout: View {
     let roadmap: Roadmap
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let module = roadmap.moduleName {
-                Text(module).font(.round(12)).lineLimit(1).widgetAccentable()
-            }
-            if let label = roadmap.nextStep?.label {
-                Text(label).font(.round(13, .semibold)).lineLimit(3).minimumScaleFactor(0.9)
-            }
+        VStack(alignment: .leading, spacing: 1) {
+            ModuleTitle(roadmap: roadmap, size: 15, lines: 1).widgetAccentable()
+            NextStepText(roadmap: roadmap, size: 13, lines: 2).opacity(0.85)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .foregroundStyle(.white)
     }
 }
 
-// MARK: - Helpers
-
-private struct NextStepCard: View {
-    let roadmap: Roadmap
-    var showsRing = true
-
-    var body: some View {
-        if roadmap.nextStep?.label != nil || (showsRing && roadmap.targetHours != nil) {
-            HStack(spacing: 10) {
-                NextStepText(roadmap: roadmap, lines: showsRing ? 3 : 4)
-                if showsRing { HoursRing(roadmap: roadmap, size: 42) }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-}
-
-/// A column that spreads its sections over the full height, with equal gaps.
-/// Sections that are missing from the JSON take no space.
-private struct SpreadStack: Layout {
-    private let gaps: ClosedRange<CGFloat> = 5...14
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.init(width: proposal.width, height: nil)) }
-        let smallest = sizes.map(\.height).reduce(0, +) + gaps.lowerBound * CGFloat(max(subviews.count - 1, 0))
-        return CGSize(width: proposal.width ?? sizes.map(\.width).max() ?? 0,
-                      height: max(smallest, proposal.height ?? 0))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let size = ProposedViewSize(width: bounds.width, height: nil)
-        let heights = subviews.map { $0.sizeThatFits(size).height }
-        let free = bounds.height - heights.reduce(0, +)
-        let gap = min(max(free / CGFloat(max(subviews.count - 1, 1)), gaps.lowerBound), gaps.upperBound)
-        var y = bounds.minY
-        for (subview, height) in zip(subviews, heights) {
-            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: size)
-            y += height + gap
-        }
+private extension View {
+    func fillsWidget() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).foregroundStyle(.white)
     }
 }

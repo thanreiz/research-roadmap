@@ -11,24 +11,20 @@ struct RoadmapScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Header(roadmap: roadmap, size: 20, showsStreak: true).padding(.horizontal, 2)
+            VStack(alignment: .leading, spacing: 34) {
                 nextStep
-                stations
-                Card("2027", show: !roadmap.timeline.isEmpty) { TimelineRows(roadmap: roadmap, lines: nil) }
-                Card("This week", show: !roadmap.minimumWins.isEmpty) { MinimumWins(roadmap: roadmap) }
-                Card("Papers", show: roadmap.hasPapers) { PapersRow(roadmap: roadmap) }
-                Card("Dual credibility", show: !roadmap.dualCredibility.isEmpty) {
-                    CredibilityRows(roadmap: roadmap, lines: nil)
+                if roadmap.targetHours != nil || !roadmap.minimumWins.isEmpty {
+                    WeekSection(roadmap: roadmap, size: 15)
                 }
-                Card("FDE lane", show: !roadmap.fdeLane.isEmpty) { FDEPills(roadmap: roadmap, stacked: true) }
-                Card("Before first reproduction: \(roadmap.prereqsLeft) left", show: !roadmap.reproductionPrereqs.isEmpty) {
-                    Checklist(roadmap: roadmap)
-                }
-                refreshButton
+                if !roadmap.stations.isEmpty { stations }
+                ItemList(title: "Before first reproduction", items: roadmap.prereqItems, size: 15, lines: nil)
+                ItemList(title: "FDE lane", items: roadmap.fdeItems, size: 15, lines: nil)
+                ItemList(title: "Coming up", items: roadmap.comingUp, size: 15, lines: nil)
+                InfoRow("Papers verified", papersText, size: 15)
+                refreshRow
             }
-            .padding(16)
-            .frame(maxWidth: 600)
+            .padding(24)
+            .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(.white)
@@ -54,102 +50,61 @@ struct RoadmapScreen: View {
     // MARK: Sections
 
     private var nextStep: some View {
-        Card(show: roadmap.nextStep?.label != nil || roadmap.targetHours != nil) {
-            HStack(spacing: 14) {
-                HoursRing(roadmap: roadmap, size: 60)
-                VStack(alignment: .leading, spacing: 6) {
-                    NextStepText(roadmap: roadmap, size: 14, lines: nil)
-                    if let url = roadmap.nextStep?.url.flatMap(URL.init(string:)) {
-                        Link("Open", destination: url).font(.round(13, .semibold)).foregroundStyle(Theme.quantum)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            ModuleTitle(roadmap: roadmap, size: 32, lines: nil)
+            NextStepText(roadmap: roadmap, size: 16)
+            if let url = roadmap.nextStep?.url.flatMap(URL.init(string:)) {
+                Link("Open", destination: url).font(.system(size: 15)).foregroundStyle(roadmap.accent)
             }
         }
     }
 
     private var stations: some View {
-        Card("Roadmap", show: !roadmap.stations.isEmpty) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(roadmap.stations.indices, id: \.self) { index in
-                    let station = roadmap.stations[index]
-                    let isNewPhase = index == 0 || roadmap.stations[index - 1].phase != station.phase
-                    let isLastOfPhase = index == roadmap.stations.count - 1 || roadmap.stations[index + 1].phase != station.phase
-                    if isNewPhase, let phase = station.phase {
-                        Text(phase).font(.round(11, .semibold)).foregroundStyle(station.color).padding(.bottom, 7)
-                    }
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(spacing: 0) {
-                            StationDot(station: station)
-                            if !isLastOfPhase { Rectangle().fill(Theme.track).frame(width: 2) }
-                        }
-                        .frame(width: 18)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(station.name)
-                                .font(.round(14, station.status.matches("current") ? .semibold : .regular))
-                            if station.status.matches("current") {
-                                Text("You are here").font(.round(12, .semibold)).foregroundStyle(Theme.quantum)
-                            }
-                        }
-                        .padding(.bottom, 9)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 11) {
+            ForEach(roadmap.stations.indices, id: \.self) { index in
+                let station = roadmap.stations[index]
+                let isCurrent = station.status.matches("current")
+                let isDone = station.status.matches("done")
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(isCurrent ? roadmap.accent : isDone ? .white : Theme.track)
+                        .frame(width: 7, height: 7)
+                    Text(station.name.withoutParentheses)
+                        .font(.system(size: 15, weight: isCurrent ? .semibold : .regular))
+                        .foregroundStyle(isCurrent ? .white : Theme.dim)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(station.name), \(isCurrent ? "you are here" : isDone ? "done" : "later")")
             }
         }
     }
 
-    private var refreshButton: some View {
-        VStack(spacing: 8) {
-            Button {
-                Task { await refresh() }
-            } label: {
-                Text(isLoading ? "Refreshing…" : "Refresh now")
-                    .font(.round(15, .semibold))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
-            }
-            .buttonStyle(.plain)
-            .disabled(isLoading)
+    private var papersText: String? {
+        guard let verified = roadmap.papers?.verifiedRead else { return nil }
+        return roadmap.papers?.lessonsSent.map { "\(verified) of \($0)" } ?? "\(verified)"
+    }
 
-            Text(statusText).font(.round(12)).foregroundStyle(Theme.dim)
+    private var refreshRow: some View {
+        HStack {
+            Button("Refresh now") { Task { await refresh() } }
+                .buttonStyle(.plain)
+                .foregroundStyle(roadmap.accent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .disabled(isLoading)
+            Spacer()
+            Text(statusText).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing)
         }
-        .frame(maxWidth: .infinity)
+        .font(.system(size: 15))
     }
 
     private var statusText: String {
-        let date = roadmap.updated.map { " from \($0)" } ?? ""
-        if isLoading { return "Checking for changes…" }
+        if isLoading { return "Checking…" }
+        let date = roadmap.updated ?? ""
         switch source {
-        case .live: return "Showing the latest roadmap\(date)"
-        case .saved: return "Could not update. Showing the saved copy\(date)"
-        case .bundled: return "Could not update. Showing the built-in copy\(date)"
-        }
-    }
-}
-
-private struct Card<Content: View>: View {
-    var title: String?
-    let show: Bool
-    let content: Content
-
-    init(_ title: String? = nil, show: Bool, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.show = show
-        self.content = content()
-    }
-
-    var body: some View {
-        if show {
-            VStack(alignment: .leading, spacing: 6) {
-                if let title {
-                    Text(title).font(.round(12, .medium)).foregroundStyle(Theme.dim)
-                }
-                content
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+        case .live: return date
+        case .saved: return "Could not update\nSaved copy \(date)"
+        case .bundled: return "Could not update\nBuilt-in copy \(date)"
         }
     }
 }
