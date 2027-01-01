@@ -1,0 +1,187 @@
+import SwiftUI
+import XCTest
+
+final class RoadmapTests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private var seed: Data {
+        get throws {
+            let url = Bundle(for: RoadmapTests.self).url(forResource: "roadmap", withExtension: "json")
+            return try Data(contentsOf: XCTUnwrap(url))
+        }
+    }
+
+    private func store(_ fetch: @escaping (URL) async throws -> Data) -> RoadmapStore {
+        RoadmapStore(folder: folder, bundle: Bundle(for: RoadmapTests.self), fetch: fetch)
+    }
+
+    // MARK: Reading the JSON
+
+    func testSeedFileFillsEverySection() throws {
+        let roadmap = try Roadmap.decode(seed)
+        XCTAssertFalse(roadmap.stations.isEmpty)
+        XCTAssertNotNil(roadmap.currentIndex)
+        XCTAssertNotNil(roadmap.moduleName)
+        XCTAssertNotNil(roadmap.nextStep?.label)
+        XCTAssertNotNil(roadmap.link)
+        XCTAssertNotNil(roadmap.weeklyCommitment?.targetHoursPerWeek)
+        XCTAssertFalse(roadmap.minimumWins.isEmpty)
+        XCTAssertFalse(roadmap.timeline.isEmpty)
+        XCTAssertFalse(roadmap.fdeLane.isEmpty)
+        XCTAssertFalse(roadmap.dualCredibility.isEmpty)
+        XCTAssertFalse(roadmap.reproductionPrereqs.isEmpty)
+        XCTAssertNotNil(roadmap.papers)
+    }
+
+    func testAnyTopLevelFieldCanBeMissingOrTheWrongType() throws {
+        let full = try XCTUnwrap(JSONSerialization.jsonObject(with: seed) as? [String: Any])
+        for key in full.keys {
+            var missing = full
+            missing[key] = nil
+            XCTAssertNoThrow(try Roadmap.decode(JSONSerialization.data(withJSONObject: missing)), "missing \(key)")
+            var wrong = full
+            wrong[key] = 42
+            XCTAssertNoThrow(try Roadmap.decode(JSONSerialization.data(withJSONObject: wrong)), "wrong type \(key)")
+        }
+    }
+
+    func testOneBadListItemDoesNotHideTheOthers() throws {
+        let json = #"{"stations": [{"name": "A", "status": "done"}, 7, {"name": "B", "status": "current"}]}"#
+        let roadmap = try Roadmap.decode(Data(json.utf8))
+        XCTAssertEqual(roadmap.stations.map(\.name), ["A", "B"])
+        XCTAssertEqual(roadmap.currentIndex, 1)
+    }
+
+    func testOneBadWeeklyFieldDoesNotHideTheOthers() throws {
+        let json = #"{"weekly_commitment": {"era": "Era", "target_hours_per_week": "eight", "streak_weeks": 3}}"#
+        let weekly = try Roadmap.decode(Data(json.utf8)).weeklyCommitment
+        XCTAssertEqual(weekly?.era, "Era")
+        XCTAssertEqual(weekly?.streakWeeks, 3)
+        XCTAssertNil(weekly?.targetHoursPerWeek)
+    }
+
+    func testJSONWithNoRoadmapInItIsRejected() {
+        XCTAssertThrowsError(try Roadmap.decode(Data("{}".utf8)))
+        XCTAssertThrowsError(try Roadmap.decode(Data(#"{"message": "Not Found"}"#.utf8)))
+        XCTAssertThrowsError(try Roadmap.decode(Data("404: Not Found".utf8)))
+        let empty = #"{"stations": [], "next_step": {}, "weekly_commitment": {}, "papers": {}}"#
+        XCTAssertThrowsError(try Roadmap.decode(Data(empty.utf8)))
+    }
+
+    func testFileWithOnlyOneSectionIsAccepted() {
+        for json in [#"{"timeline": [{"period": "H1"}]}"#, #"{"fde_lane": [{"milestone": "M"}]}"#,
+                     #"{"papers": {"lessons_sent": 3}}"#, #"{"next_step": {"label": "Read"}}"#] {
+            XCTAssertNoThrow(try Roadmap.decode(Data(json.utf8)), json)
+        }
+    }
+
+    // MARK: Download and cache
+
+    func testFirstRunWithNoNetworkShowsTheBundledCopy() async {
+        let result = await store { _ in throw URLError(.notConnectedToInternet) }.load()
+        XCTAssertEqual(result.source, .bundled)
+        XCTAssertFalse(result.roadmap.stations.isEmpty)
+    }
+
+    func testGoodDownloadIsShownLaterWhenOffline() async {
+        let json = Data(#"{"current_module": "From GitHub"}"#.utf8)
+        let online = await store { _ in json }.load()
+        XCTAssertEqual(online.source, .live)
+
+        let offline = await store { _ in throw URLError(.notConnectedToInternet) }.load()
+        XCTAssertEqual(offline.source, .saved)
+        XCTAssertEqual(offline.roadmap.moduleName, "From GitHub")
+    }
+
+    func testBrokenDownloadDoesNotReplaceTheSavedCopy() async {
+        _ = await store { _ in Data(#"{"current_module": "Good"}"#.utf8) }.load()
+        let broken = await store { _ in Data(#"{"current_module": "#.utf8) }.load()
+        XCTAssertEqual(broken.source, .saved)
+        XCTAssertEqual(broken.roadmap.moduleName, "Good")
+    }
+
+    // MARK: Drawing
+
+    /// Draws every layout at the smallest and largest real widget sizes, with full,
+    /// nearly empty and very long data. The pictures are attached to the test report.
+    @MainActor
+    func testEveryLayoutDrawsWithFullEmptyAndLongData() throws {
+        let long = String(repeating: "A very long name that keeps going ", count: 6)
+        let samples: [(String, Roadmap)] = [
+            ("seed", try Roadmap.decode(seed)),
+            ("progress", try Roadmap.decode(Self.inProgress)),
+            ("sparse", try Roadmap.decode(Data(#"{"current_module": "Only this"}"#.utf8))),
+            ("long", try Roadmap.decode(Data(#"{"current_module": "\#(long)", "next_step": {"label": "\#(long)"}, "stations": [{"name": "\#(long)", "status": "current"}]}"#.utf8))),
+        ]
+        for (name, roadmap) in samples {
+            try draw(SmallLayout(roadmap: roadmap), 141, 141, "small-min-\(name)")
+            try draw(SmallLayout(roadmap: roadmap), 170, 170, "small-max-\(name)")
+            try draw(MediumLayout(roadmap: roadmap), 292, 141, "medium-min-\(name)")
+            try draw(MediumLayout(roadmap: roadmap), 364, 170, "medium-max-\(name)")
+            try draw(LargeLayout(roadmap: roadmap), 292, 311, "large-min-\(name)")
+            try draw(LargeLayout(roadmap: roadmap), 342, 342, "large-ipad-\(name)")
+            try draw(LargeLayout(roadmap: roadmap), 364, 382, "large-max-\(name)")
+            try draw(ExtraLargeLayout(roadmap: roadmap), 635, 306, "extralarge-min-\(name)")
+            try draw(ExtraLargeLayout(roadmap: roadmap), 716, 342, "extralarge-ipad-\(name)")
+            try draw(CircularLayout(roadmap: roadmap), 76, 76, "circular-\(name)", padding: 0)
+            try draw(RectangularLayout(roadmap: roadmap), 160, 72, "rectangular-\(name)", padding: 0)
+        }
+    }
+
+    private static let inProgress = Data(#"""
+    {"stations": [{"name": "One", "phase": "Quantum", "status": "done"}, {"name": "Two", "phase": "Quantum", "status": "current"}, {"name": "Three", "phase": "Classical ML", "status": "upcoming"}],
+     "weekly_commitment": {"era": "Era", "target_hours_per_week": 8, "hours_logged_this_week": 5.5, "streak_weeks": 12, "this_week_done": {"video": true, "paper": false}},
+     "next_step": {"label": "Short step"},
+     "fde_lane": [{"milestone": "M1", "status": "Done"}, {"milestone": "M2", "status": "In progress"}],
+     "reproduction_prereqs": [{"item": "First", "done": true}, {"item": "Second", "done": false}]}
+    """#.utf8)
+
+    @MainActor
+    private func draw(_ view: some View, _ width: CGFloat, _ height: CGFloat, _ name: String, padding: CGFloat = 16) throws {
+        let card = view
+            .padding(padding)
+            .frame(width: width, height: height)
+            .background(Theme.background)
+            .clipShape(RoundedRectangle(cornerRadius: padding == 0 ? 0 : 22))
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.cgImage, name)
+        XCTAssertEqual(image.width, Int(width * 2), name)
+        if padding > 0 { XCTAssertTrue(marginsAreEmpty(image), "\(name) does not fit") }
+
+        let attachment = XCTAttachment(image: platformImage(image))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Content that is too tall spills into the empty top and bottom margins.
+    private func marginsAreEmpty(_ image: CGImage) -> Bool {
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let margin = 24
+        let rows = Array(4..<margin) + Array((height - margin)..<(height - 4))
+        return rows.allSatisfy { row in
+            (50..<(width - 50)).allSatisfy { pixels[(row * width + $0) * 4 + 1] < 60 }
+        }
+    }
+
+    #if os(macOS)
+    private func platformImage(_ image: CGImage) -> NSImage { NSImage(cgImage: image, size: .zero) }
+    #else
+    private func platformImage(_ image: CGImage) -> UIImage { UIImage(cgImage: image) }
+    #endif
+}

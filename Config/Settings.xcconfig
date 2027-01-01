@@ -1,0 +1,15 @@
+// The only file you need to edit to make this project yours.
+
+// Your Apple team ID. Leave it empty to pick your team in Xcode instead
+// (Signing & Capabilities, for both the app and the widget).
+DEVELOPMENT_TEAM =
+
+// Must be unique in the world. Change it if Xcode says it is already taken.
+APP_ID = com.thanreiz.researchroadmap
+
+// Where roadmap.json lives, without "https://" (two slashes start a comment here).
+ROADMAP_PATH = raw.githubusercontent.com/thanreiz/research-roadmap/main/roadmap.json
+
+// The shared folder for the saved copy. macOS names it after your team ID.
+APP_GROUP = group.$(APP_ID)
+APP_GROUP[sdk=macosx*] = $(DEVELOPMENT_TEAM).$(APP_ID)
