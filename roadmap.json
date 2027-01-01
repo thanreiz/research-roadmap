@@ -1,0 +1,163 @@
+{
+  "updated": "2027-01-01",
+  "roadmap_url": "https://cursor.com/canvas/store-3ea8e1e4-ed3d-487d-8175-d68fb27bf50d/60109bec-e8d9-4b3d-89c1-6a6644e4d107",
+  "goal": "Publish original experiments on AI in medicine, then do a master's in AI or quantum computing.",
+  "stations": [
+    {
+      "name": "Linear Algebra",
+      "phase": "Priority 1 · Quantum Computing / QML",
+      "status": "current"
+    },
+    {
+      "name": "Quantum computing fundamentals",
+      "phase": "Priority 1 · Quantum Computing / QML",
+      "status": "upcoming"
+    },
+    {
+      "name": "QML",
+      "phase": "Priority 1 · Quantum Computing / QML",
+      "status": "upcoming"
+    },
+    {
+      "name": "First quantum/QML paper reproduction",
+      "phase": "Priority 1 · Quantum Computing / QML",
+      "status": "upcoming"
+    },
+    {
+      "name": "Publish",
+      "phase": "Priority 1 · Quantum Computing / QML",
+      "status": "upcoming"
+    },
+    {
+      "name": "Math for ML (probability/stats, optimization)",
+      "phase": "Second track · Classical ML (H1 2027)",
+      "status": "upcoming"
+    },
+    {
+      "name": "Core ML/DL",
+      "phase": "Second track · Classical ML (H1 2027)",
+      "status": "upcoming"
+    },
+    {
+      "name": "Medical PyTorch pipeline",
+      "phase": "Second track · Medicine (H2 2027)",
+      "status": "upcoming"
+    }
+  ],
+  "current_module": "Linear Algebra",
+  "next_step": {
+    "label": "Watch 3Blue1Brown Ch. 2: Linear combinations, span, and basis vectors, then send HariMentor your notes",
+    "url": "https://www.youtube.com/watch?v=k7RM-ot2NWY"
+  },
+  "projects": [
+    {
+      "name": "First quantum/QML paper reproduction",
+      "status": "Not started",
+      "note": "Paper: TBD. Choose a paper that leans toward quantum computing or quantum machine learning."
+    },
+    {
+      "name": "Medical PyTorch pipeline",
+      "status": "Not started",
+      "note": "Starts H2 2027 (Jul–Dec). Dataset TBD"
+    }
+  ],
+  "fde_lane": [
+    {
+      "milestone": "Ship a project to a real user",
+      "status": "In progress",
+      "evidence": "START: Collections v1.0.0 released Nov 11, 2026; live in teaser mode, with checkout not yet open to buyers.",
+      "link": "https://start-shop-six.vercel.app/"
+    },
+    {
+      "milestone": "Handle real client feedback",
+      "status": "Done",
+      "evidence": "The stakeholder signed off on the main scope at the Nov 4, 2026 live demo (shop, checkout, OCR, admin confirm/reject, status emails), and you ran the Dec 11, 2026 re-calibration meeting."
+    },
+    {
+      "milestone": "Write a deployment case study",
+      "status": "Not started",
+      "note": "Seed it from the START: Collections site setup manual (due Mon Jan 4, 2027)"
+    }
+  ],
+  "reproduction_prereqs": [
+    {
+      "item": "Linear algebra",
+      "done": false
+    },
+    {
+      "item": "Qubits and quantum gates basics",
+      "done": false
+    },
+    {
+      "item": "Build a circuit in Qiskit or PennyLane",
+      "done": false
+    },
+    {
+      "item": "Pick a quantum/QML paper to reproduce",
+      "done": false
+    }
+  ],
+  "papers": {
+    "lessons_sent": 79,
+    "verified_read": 0,
+    "unverified": 79,
+    "self_reported_through": "Day 59 (Dec 13, 2026)",
+    "next_session": "Mon Jan 4, 7:45 AM PHT",
+    "schedule": "Mon/Wed/Fri",
+    "rule": "Read = answered 3 questions or 2–3 line summary"
+  },
+  "dual_credibility": [
+    {
+      "milestone": "Open-source the quantum/QML paper reproduction as a clean public repo",
+      "status": "Not started",
+      "academe": "Lets researchers check and reuse your experiments.",
+      "industry": "Shows readable, reproducible code for employers to review."
+    },
+    {
+      "milestone": "First merged contribution to Qiskit or PennyLane",
+      "status": "Not started",
+      "academe": "Builds standing with labs and researchers who use these tools.",
+      "industry": "Shows you can contribute to a widely used quantum software codebase.",
+      "note": "You already have 9 merged PRs on the open-source project Cra."
+    },
+    {
+      "milestone": "Quantum hackathon: MIT iQuHACK, Jan 29–31, 2027 (remote RSVP due Jan 22)",
+      "status": "Upcoming",
+      "academe": "Connects you with quantum researchers and other students.",
+      "industry": "Shows you can build a quantum project with a team under time pressure."
+    },
+    {
+      "milestone": "Ship a quantum tool that a real user uses (overlaps the FDE lane)",
+      "status": "Not started",
+      "academe": "Turns research ideas into a tool others can use for learning or experiments.",
+      "industry": "Shows you can ship and support a quantum product for a real user."
+    }
+  ],
+  "timeline": [
+    {
+      "period": "H1 2027 (Jan–Jun)",
+      "focus": "Quantum computing / QML, including the dual-credibility milestones, plus Math for ML foundations, core ML/DL, and engineering/FDE skills",
+      "status": "current"
+    },
+    {
+      "period": "H2 2027 (Jul–Dec)",
+      "focus": "Start applying these skills to medicine: the medical PyTorch pipeline and AI × medicine work",
+      "status": "upcoming"
+    }
+  ],
+  "weekly_commitment": {
+    "era": "2027 Upskilling Era",
+    "target_hours_per_week": 8,
+    "starts": "2027-01-04",
+    "hours_logged_this_week": 0,
+    "minimum_win": [
+      "1 linear algebra video",
+      "1 paper (fun or verified)"
+    ],
+    "this_week_done": {
+      "video": false,
+      "paper": false
+    },
+    "streak_weeks": 0
+  }
+}
