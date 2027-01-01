@@ -65,6 +65,12 @@ struct LargeLayout: View {
 struct ExtraLargeLayout: View {
     let roadmap: Roadmap
 
+    /// A long checklist would push the title out, so it shows only what is left, up to six items.
+    private var prereqs: [ItemList.Item] {
+        let items = roadmap.prereqItems
+        return items.count > 6 ? Array(items.filter { !$0.done }.prefix(6)) : items
+    }
+
     private var comingUp: [ItemList.Item] {
         roadmap.comingUp.prefix(3).map { .init(text: $0.text.withoutParentheses, done: $0.done) }
     }
@@ -80,7 +86,7 @@ struct ExtraLargeLayout: View {
                     WeekSection(roadmap: roadmap).layoutPriority(1)
                 }
                 .frame(maxWidth: .infinity)
-                ItemList(title: "Before first reproduction", items: roadmap.prereqItems)
+                ItemList(title: "Before first reproduction", items: prereqs)
                 ItemList(title: "Coming up", items: comingUp)
             }
             .padding(.top, 24)

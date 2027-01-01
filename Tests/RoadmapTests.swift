@@ -67,6 +67,31 @@ final class RoadmapTests: XCTestCase {
         XCTAssertNil(weekly?.hoursLoggedThisWeek)
     }
 
+    func testOneBadInnerFieldDoesNotHideTheOthers() throws {
+        let roadmap = try Roadmap.decode(Data(#"""
+        {"next_step": {"label": "Read", "url": 5},
+         "papers": {"verified_read": 3, "lessons_sent": "79"},
+         "weekly_commitment": {"this_week_done": {"video": "yes", "paper": true}},
+         "reproduction_prereqs": [{"item": "P", "done": "no"}],
+         "stations": [{"name": "A", "status": 1}, {"name": "B", "status": "current"}]}
+        """#.utf8))
+        XCTAssertEqual(roadmap.nextStep?.label, "Read")
+        XCTAssertEqual(roadmap.papers?.verifiedRead, 3)
+        XCTAssertEqual(roadmap.minimumWins.map(\.name), ["Paper"])
+        XCTAssertEqual(roadmap.prereqsText, "1 left")
+        XCTAssertEqual(roadmap.stations.map(\.name), ["A", "B"])
+        XCTAssertEqual(roadmap.currentIndex, 1)
+    }
+
+    func testBlankTextCountsAsMissing() throws {
+        for json in [#"{"current_module": ""}"#, #"{"next_step": {"label": "  "}}"#, #"{"fde_lane": [{"milestone": ""}]}"#,
+                     #"{"stations": [{"name": ""}]}"#, #"{"reproduction_prereqs": [{"item": ""}]}"#] {
+            XCTAssertThrowsError(try Roadmap.decode(Data(json.utf8)), json)
+        }
+        let json = #"{"current_module": "", "stations": [{"name": "Real", "status": "current"}]}"#
+        XCTAssertEqual(try Roadmap.decode(Data(json.utf8)).moduleName, "Real")
+    }
+
     func testJSONWithNoRoadmapInItIsRejected() {
         XCTAssertThrowsError(try Roadmap.decode(Data("{}".utf8)))
         XCTAssertThrowsError(try Roadmap.decode(Data(#"{"message": "Not Found"}"#.utf8)))
@@ -142,6 +167,7 @@ final class RoadmapTests: XCTestCase {
         later.stations[3].status = "current"
         later.currentModule = later.stations[3].name
         later.weeklyCommitment?.hoursLoggedThisWeek = 12.5
+        later.reproductionPrereqs += later.reproductionPrereqs + later.reproductionPrereqs
         let samples: [(String, Roadmap)] = [
             ("later", later),
             ("seed", try Roadmap.decode(seed)),

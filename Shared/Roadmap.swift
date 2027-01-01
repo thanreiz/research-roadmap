@@ -15,41 +15,41 @@ struct Roadmap: Decodable {
 
     struct Station: Decodable {
         var name: String
-        var phase: String?
-        var status: String?
+        @Lenient var phase: String?
+        @Lenient var status: String?
         var isQuantum: Bool { phase?.localizedCaseInsensitiveContains("quantum") ?? false }
     }
 
     struct NextStep: Decodable {
-        var label: String?
-        var url: String?
+        @Lenient var label: String?
+        @Lenient var url: String?
     }
 
     /// Used for both `fde_lane` and `dual_credibility`.
     struct Milestone: Decodable {
         var milestone: String
-        var status: String?
+        @Lenient var status: String?
     }
 
     struct Prereq: Decodable {
         var item: String
-        var done: Bool?
+        @Lenient var done: Bool?
     }
 
     struct Papers: Decodable {
-        var lessonsSent: Int?
-        var verifiedRead: Int?
+        @Lenient var lessonsSent: Int?
+        @Lenient var verifiedRead: Int?
     }
 
     struct WeeklyCommitment: Decodable {
-        var targetHoursPerWeek: Double?
-        var hoursLoggedThisWeek: Double?
-        var thisWeekDone: ThisWeekDone?
+        @Lenient var targetHoursPerWeek: Double?
+        @Lenient var hoursLoggedThisWeek: Double?
+        @Lenient var thisWeekDone: ThisWeekDone?
     }
 
     struct ThisWeekDone: Decodable {
-        var video: Bool?
-        var paper: Bool?
+        @Lenient var video: Bool?
+        @Lenient var paper: Bool?
     }
 }
 
@@ -61,7 +61,7 @@ extension Roadmap {
     var link: URL? { roadmapUrl.flatMap(URL.init(string:)) }
     /// The weekly goal, or nil if it is missing or zero.
     var targetHours: Double? { weeklyCommitment?.targetHoursPerWeek.flatMap { $0 > 0 ? $0 : nil } }
-    var hoursLogged: Double { weeklyCommitment?.hoursLoggedThisWeek ?? 0 }
+    var hoursLogged: Double { max(weeklyCommitment?.hoursLoggedThisWeek ?? 0, 0) }
     /// From 0 to 1.
     var weekProgress: Double { targetHours.map { min(max(hoursLogged / $0, 0), 1) } ?? 0 }
     var hoursText: String? { targetHours.map { "\(hoursLogged.formatted()) of \($0.formatted()) h" } }
@@ -132,43 +132,47 @@ extension Roadmap {
         let json = try decoder.container(keyedBy: CodingKeys.self)
         updated = json.value(.updated)
         roadmapUrl = json.value(.roadmapUrl)
-        stations = json.list(.stations)
+        stations = json.list(.stations).filter { !$0.name.isBlank }
         currentModule = json.value(.currentModule)
         nextStep = json.value(.nextStep)
-        fdeLane = json.list(.fdeLane)
-        reproductionPrereqs = json.list(.reproductionPrereqs)
+        fdeLane = json.list(.fdeLane).filter { !$0.milestone.isBlank }
+        reproductionPrereqs = json.list(.reproductionPrereqs).filter { !$0.item.isBlank }
         papers = json.value(.papers)
-        dualCredibility = json.list(.dualCredibility)
+        dualCredibility = json.list(.dualCredibility).filter { !$0.milestone.isBlank }
         weeklyCommitment = json.value(.weeklyCommitment)
     }
 }
 
-extension Roadmap.WeeklyCommitment {
-    enum CodingKeys: CodingKey {
-        case targetHoursPerWeek, hoursLoggedThisWeek, thisWeekDone
-    }
+/// Gives nil when a field is missing, blank or the wrong type, so the fields beside it still show.
+@propertyWrapper
+struct Lenient<Value: Decodable>: Decodable {
+    var wrappedValue: Value?
 
-    init(from decoder: Decoder) throws {
-        let json = try decoder.container(keyedBy: CodingKeys.self)
-        targetHoursPerWeek = json.value(.targetHoursPerWeek)
-        hoursLoggedThisWeek = json.value(.hoursLoggedThisWeek)
-        thisWeekDone = json.value(.thisWeekDone)
+    init(wrappedValue: Value?) { self.wrappedValue = wrappedValue }
+
+    init(from decoder: Decoder) {
+        let value = try? Value(from: decoder)
+        wrappedValue = (value as? String)?.isBlank == true ? nil : value
     }
 }
 
-/// Holds one list item, or nil if that item could not be read.
-private struct Lossy<Value: Decodable>: Decodable {
-    let value: Value?
-    init(from decoder: Decoder) { value = try? Value(from: decoder) }
+private extension String {
+    var isBlank: Bool { allSatisfy(\.isWhitespace) }
 }
 
 private extension KeyedDecodingContainer {
-    /// Reads a field, or gives nil if it is missing or has the wrong type.
-    func value<T: Decodable>(_ key: Key) -> T? { try? decode(T.self, forKey: key) }
+    /// Swift calls this for every `@Lenient` field.
+    func decode<T>(_ type: Lenient<T>.Type, forKey key: Key) throws -> Lenient<T> {
+        try decodeIfPresent(type, forKey: key) ?? Lenient(wrappedValue: nil)
+    }
+
+    func value<T: Decodable>(_ key: Key) -> T? {
+        (try? decode(Lenient<T>.self, forKey: key))?.wrappedValue
+    }
 
     /// Reads a list and skips any item that cannot be read.
     func list<T: Decodable>(_ key: Key) -> [T] {
-        let items: [Lossy<T>]? = value(key)
-        return items?.compactMap(\.value) ?? []
+        let items: [Lenient<T>]? = value(key)
+        return items?.compactMap(\.wrappedValue) ?? []
     }
 }

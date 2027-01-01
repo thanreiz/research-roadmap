@@ -53,6 +53,7 @@ struct ModuleTitle: View {
 /// One bar per module: white = done, color = now, gray = later.
 struct RoadmapBars: View {
     let roadmap: Roadmap
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         if !roadmap.stations.isEmpty {
@@ -61,7 +62,7 @@ struct RoadmapBars: View {
                     let status = roadmap.stations[index].status
                     let isCurrent = status.matches("current")
                     Capsule()
-                        .fill(isCurrent ? roadmap.accent : status.matches("done") ? .white : Theme.track)
+                        .fill(isCurrent ? roadmap.accent : status.matches("done") ? doneColor : Theme.track)
                         .widgetAccentable(isCurrent)
                 }
             }
@@ -69,6 +70,9 @@ struct RoadmapBars: View {
             .accessibilityHidden(true)
         }
     }
+
+    /// Tinted widgets lose their colors, so finished bars get dimmer than the current one.
+    private var doneColor: Color { renderingMode == .fullColor ? .white : .white.opacity(0.5) }
 }
 
 // MARK: - What to do next
