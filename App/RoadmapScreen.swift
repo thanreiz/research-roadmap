@@ -29,22 +29,27 @@ struct RoadmapScreen: View {
         }
         .foregroundStyle(.white)
         .background(Theme.background.ignoresSafeArea())
-        .onAppear { (roadmap, source) = store.saved() }
+        .onAppear { show(store.saved()) }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { Task { await refresh() } }
         }
-        // Tapping a widget opens this app with the roadmap link, so pass it on to the browser.
+        // Tapping a widget opens this app with the next step's link, so pass it on to the browser.
         .onOpenURL { url in
-            if ["http", "https"].contains(url.scheme?.lowercased()) { openURL(url) }
+            if url.isWebPage { openURL(url) }
         }
     }
 
     private func refresh() async {
         guard !isLoading else { return }
         isLoading = true
-        (roadmap, source) = await store.load()
+        show(await store.load())
         isLoading = false
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func show(_ result: (roadmap: Roadmap, source: RoadmapStore.Source)) {
+        roadmap = result.roadmap.shown(on: .now)
+        source = result.source
     }
 
     // MARK: Sections

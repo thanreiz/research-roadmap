@@ -44,6 +44,8 @@ struct Roadmap: Decodable {
     struct WeeklyCommitment: Decodable {
         @Lenient var targetHoursPerWeek: Double?
         @Lenient var hoursLoggedThisWeek: Double?
+        /// The Monday these hours belong to, such as "2027-01-04".
+        @Lenient var weekOf: String?
         @Lenient var thisWeekDone: ThisWeekDone?
     }
 
@@ -58,7 +60,10 @@ struct Roadmap: Decodable {
 extension Roadmap {
     var currentIndex: Int? { stations.firstIndex { $0.status.matches("current") } }
     var moduleName: String? { currentModule ?? currentIndex.map { stations[$0].name } }
-    var link: URL? { roadmapUrl.flatMap(URL.init(string:)) }
+    /// Opens when a widget is tapped: the next step, or the full roadmap if it has no link.
+    var link: URL? {
+        [nextStep?.url, roadmapUrl].compactMap { $0.flatMap(URL.init(string:)) }.first(where: \.isWebPage)
+    }
     /// The weekly goal, or nil if it is missing or zero.
     var targetHours: Double? { weeklyCommitment?.targetHoursPerWeek.flatMap { $0 > 0 ? $0 : nil } }
     var hoursLogged: Double { max(weeklyCommitment?.hoursLoggedThisWeek ?? 0, 0) }
@@ -95,6 +100,40 @@ extension Roadmap {
             + dualCredibility.filter { !$0.status.matches("upcoming") && !$0.status.matches("done") }
             + dualCredibility.filter { $0.status.matches("done") }
     }
+}
+
+// MARK: - A new week starts at zero
+
+extension Roadmap {
+    /// The roadmap as it should look on `date`. Hours and minimum wins from an earlier week count as zero.
+    func shown(on date: Date, calendar: Calendar = .study) -> Roadmap {
+        guard let weekOf = weeklyCommitment?.weekOf, weekOf < calendar.monday(of: date) else { return self }
+        var copy = self
+        copy.weeklyCommitment?.hoursLoggedThisWeek = 0
+        if let done = weeklyCommitment?.thisWeekDone {
+            copy.weeklyCommitment?.thisWeekDone = ThisWeekDone(video: done.video.map { _ in false },
+                                                              paper: done.paper.map { _ in false })
+        }
+        return copy
+    }
+}
+
+extension Calendar {
+    /// Weeks start on Monday, in the device's time zone.
+    static var study: Calendar { Calendar(identifier: .iso8601) }
+
+    /// The Monday of this week as text, such as "2027-01-04". Text in this form sorts by date.
+    func monday(of date: Date) -> String {
+        let start = dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        let day = dateComponents([.year, .month, .day], from: start)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    func nextMonday(after date: Date) -> Date? { dateInterval(of: .weekOfYear, for: date)?.end }
+}
+
+extension URL {
+    var isWebPage: Bool { ["http", "https"].contains(scheme?.lowercased()) }
 }
 
 extension Optional where Wrapped == String {

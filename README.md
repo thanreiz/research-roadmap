@@ -56,7 +56,7 @@ Open the app once on each device first.
 
 **Lock Screen:** touch and hold the Lock Screen, tap **Customize**, then **Lock Screen**. Tap the widget area and choose Research Roadmap. The circle shows your hours. The rectangle shows your current module and next step.
 
-Tapping a widget opens the app, which then opens the page in `roadmap_url`.
+Tapping a widget opens the app, which then opens the link in `next_step`. If there is none, it opens `roadmap_url`.
 
 ## 5. Update your roadmap
 
@@ -74,7 +74,7 @@ Edit `roadmap.json` on GitHub and commit the change. The parts you will change m
 
 To move to the next module, set the finished one in `stations` to `"done"` and the new one to `"current"`. Change `current_module` to the new name too.
 
-On Monday, set the hours back to `0` and both minimum wins to `false`. The app does not reset them by itself.
+`weekly_commitment.week_of` is the Monday the hours belong to, such as `2027-01-04`. When a new week starts, the app and widgets show `0` hours and no minimum wins until that date changes. If you edit the hours by hand, set `week_of` too.
 
 If you delete a field, its section disappears. If the file has a typing mistake and cannot be read, the widgets keep showing the last good copy.
 
