@@ -130,6 +130,44 @@ final class RoadmapTests: XCTestCase {
         XCTAssertNil(noGoal.fdeText)
     }
 
+    func testHoursFromAnEarlierWeekShowAsZero() throws {
+        var calendar = Calendar.study
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Manila"))
+        func day(_ text: String) throws -> Date { try Date(text + "+08:00", strategy: .iso8601) }
+        let roadmap = try Roadmap.decode(Data(#"""
+        {"weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": 6, "week_of": "2027-01-04",
+                               "this_week_done": {"video": true}}}
+        """#.utf8))
+
+        let sunday = roadmap.shown(on: try day("2027-01-10T23:59:59"), calendar: calendar)
+        XCTAssertEqual(sunday.hoursText, "6 of 8 h")
+        XCTAssertEqual(sunday.minimumWinText, "1 of 1")
+        let monday = roadmap.shown(on: try day("2027-01-11T00:00:00"), calendar: calendar)
+        XCTAssertEqual(monday.hoursText, "0 of 8 h")
+        XCTAssertEqual(monday.minimumWinText, "0 of 1")
+        XCTAssertEqual(calendar.nextMonday(after: try day("2027-01-10T12:00:00")), try day("2027-01-11T00:00:00"))
+        XCTAssertEqual(calendar.monday(of: try day("2027-01-02T12:00:00")), "2026-12-28")
+    }
+
+    func testHoursWithNoWeekStayAsTheyAre() throws {
+        XCTAssertEqual(try Roadmap.decode(Self.inProgress).shown(on: .distantFuture).hoursLogged, 5.5)
+        for unreadable in ["01/11/2027", "11-01-2027", " 2027-01-11", "2027-1-4", ""] {
+            let json = #"{"weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": 5, "week_of": "\#(unreadable)"}}"#
+            XCTAssertEqual(try Roadmap.decode(Data(json.utf8)).shown(on: .distantFuture).hoursLogged, 5, unreadable)
+        }
+    }
+
+    func testWidgetTapOpensTheNextStepFirst() throws {
+        func link(_ step: String) throws -> String? {
+            let json = #"{"roadmap_url": "https://a.example/map", "next_step": {"label": "Go", "url": \#(step)}}"#
+            return try Roadmap.decode(Data(json.utf8)).link?.absoluteString
+        }
+        XCTAssertEqual(try link(#""https://a.example/step""#), "https://a.example/step")
+        for unusable in ["null", #""""#, #""step""#, #""file:///etc""#, #""https:""#, #""https://""#] {
+            XCTAssertEqual(try link(unusable), "https://a.example/map", unusable)
+        }
+    }
+
     // MARK: Download and cache
 
     func testFirstRunWithNoNetworkShowsTheBundledCopy() async {

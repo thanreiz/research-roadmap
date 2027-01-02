@@ -39,7 +39,7 @@ struct RoadmapProvider: TimelineProvider {
     private let store = RoadmapStore()
 
     func placeholder(in context: Context) -> RoadmapEntry {
-        RoadmapEntry(date: .now, roadmap: store.saved().roadmap)
+        RoadmapEntry(date: .now, roadmap: store.saved().roadmap.shown(on: .now))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (RoadmapEntry) -> Void) {
@@ -49,8 +49,12 @@ struct RoadmapProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<RoadmapEntry>) -> Void) {
         Task {
             let roadmap = await store.load().roadmap
-            let entry = RoadmapEntry(date: .now, roadmap: roadmap)
-            completion(Timeline(entries: [entry], policy: .after(.now + refreshInterval)))
+            let now = Date.now
+            // The second entry resets the week at Monday midnight, even without internet.
+            let entries = [now, Calendar.study.nextMonday(after: now)].compactMap { $0 }.map {
+                RoadmapEntry(date: $0, roadmap: roadmap.shown(on: $0))
+            }
+            completion(Timeline(entries: entries, policy: .after(now + refreshInterval)))
         }
     }
 }
