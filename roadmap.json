@@ -64,19 +64,15 @@
   "fde_lane": [
     {
       "milestone": "Ship a project to a real user",
-      "status": "In progress",
-      "evidence": "START: Collections v1.0.0 released Nov 11, 2026; live in teaser mode, with checkout not yet open to buyers.",
-      "link": "https://start-shop-six.vercel.app/"
+      "status": "In progress"
     },
     {
       "milestone": "Handle real client feedback",
-      "status": "Done",
-      "evidence": "The stakeholder signed off on the main scope at the Nov 4, 2026 live demo (shop, checkout, OCR, admin confirm/reject, status emails), and you ran the Dec 11, 2026 re-calibration meeting."
+      "status": "Done"
     },
     {
       "milestone": "Write a deployment case study",
-      "status": "Not started",
-      "note": "Seed it from the START: Collections site setup manual (due Mon Jan 4, 2027)"
+      "status": "Not started"
     }
   ],
   "reproduction_prereqs": [
