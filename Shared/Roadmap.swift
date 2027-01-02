@@ -106,8 +106,11 @@ extension Roadmap {
 
 extension Roadmap {
     /// The roadmap as it should look on `date`. Hours and minimum wins from an earlier week count as zero.
+    /// A `week_of` that is not written like "2027-01-04" is ignored.
     func shown(on date: Date, calendar: Calendar = .study) -> Roadmap {
-        guard let weekOf = weeklyCommitment?.weekOf, weekOf < calendar.monday(of: date) else { return self }
+        guard let weekOf = weeklyCommitment?.weekOf,
+              weekOf.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil,
+              weekOf < calendar.monday(of: date) else { return self }
         var copy = self
         copy.weeklyCommitment?.hoursLoggedThisWeek = 0
         if let done = weeklyCommitment?.thisWeekDone {
@@ -133,7 +136,7 @@ extension Calendar {
 }
 
 extension URL {
-    var isWebPage: Bool { ["http", "https"].contains(scheme?.lowercased()) }
+    var isWebPage: Bool { ["http", "https"].contains(scheme?.lowercased()) && host()?.isEmpty == false }
 }
 
 extension Optional where Wrapped == String {

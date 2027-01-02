@@ -151,6 +151,10 @@ final class RoadmapTests: XCTestCase {
 
     func testHoursWithNoWeekStayAsTheyAre() throws {
         XCTAssertEqual(try Roadmap.decode(Self.inProgress).shown(on: .distantFuture).hoursLogged, 5.5)
+        for unreadable in ["01/11/2027", "11-01-2027", " 2027-01-11", "2027-1-4", ""] {
+            let json = #"{"weekly_commitment": {"target_hours_per_week": 8, "hours_logged_this_week": 5, "week_of": "\#(unreadable)"}}"#
+            XCTAssertEqual(try Roadmap.decode(Data(json.utf8)).shown(on: .distantFuture).hoursLogged, 5, unreadable)
+        }
     }
 
     func testWidgetTapOpensTheNextStepFirst() throws {
@@ -159,7 +163,7 @@ final class RoadmapTests: XCTestCase {
             return try Roadmap.decode(Data(json.utf8)).link?.absoluteString
         }
         XCTAssertEqual(try link(#""https://a.example/step""#), "https://a.example/step")
-        for unusable in ["null", #""""#, #""step""#, #""file:///etc""#] {
+        for unusable in ["null", #""""#, #""step""#, #""file:///etc""#, #""https:""#, #""https://""#] {
             XCTAssertEqual(try link(unusable), "https://a.example/map", unusable)
         }
     }

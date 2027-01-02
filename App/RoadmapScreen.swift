@@ -33,6 +33,10 @@ struct RoadmapScreen: View {
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { Task { await refresh() } }
         }
+        // Resets the week at Monday midnight if the app is left open.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            roadmap = roadmap.shown(on: .now)
+        }
         // Tapping a widget opens this app with the next step's link, so pass it on to the browser.
         .onOpenURL { url in
             if url.isWebPage { openURL(url) }
@@ -42,6 +46,7 @@ struct RoadmapScreen: View {
     private func refresh() async {
         guard !isLoading else { return }
         isLoading = true
+        roadmap = roadmap.shown(on: .now)
         show(await store.load())
         isLoading = false
         WidgetCenter.shared.reloadAllTimelines()
