@@ -145,13 +145,13 @@
     "era": "2027 Upskilling Era",
     "target_hours_per_week": 8,
     "starts": "2027-01-04",
-    "hours_logged_this_week": 1.5,
+    "hours_logged_this_week": 0,
     "minimum_win": [
       "1 linear algebra video",
       "1 paper (fun or verified)"
     ],
     "this_week_done": {
-      "video": true,
+      "video": false,
       "paper": false
     },
     "streak_weeks": 0
