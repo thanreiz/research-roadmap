@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "roadmap_url": "https://cursor.com/canvas/store-3ea8e1e4-ed3d-487d-8175-d68fb27bf50d/60109bec-e8d9-4b3d-89c1-6a6644e4d107",
   "goal": "Publish original experiments on AI in medicine, then do a master's in AI or quantum computing.",
   "stations": [
@@ -145,13 +145,13 @@
     "era": "2027 Upskilling Era",
     "target_hours_per_week": 8,
     "starts": "2027-01-04",
-    "hours_logged_this_week": 0,
+    "hours_logged_this_week": 1.5,
     "minimum_win": [
       "1 linear algebra video",
       "1 paper (fun or verified)"
     ],
     "this_week_done": {
-      "video": false,
+      "video": true,
       "paper": false
     },
     "streak_weeks": 0
